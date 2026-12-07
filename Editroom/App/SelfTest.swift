@@ -8,6 +8,11 @@ import AVFoundation
 enum SelfTest {
     nonisolated static func runIfRequested() {
         let args = CommandLine.arguments
+        // `--publish-check`: the YouTube details and caption files, with no media needed.
+        if args.contains("--publish-check") {
+            Task { @MainActor in exit(PublishCheck.run() ? 0 : 1) }
+            return
+        }
         // `--bench <dir>`: how fast the preview pipeline makes frames from the 4K clips in a folder.
         if let i = args.firstIndex(of: "--bench"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1])
@@ -3371,6 +3376,7 @@ enum SelfTest {
             log("CAPTIONS \(good ? "OK" : "FAIL") sound=\(picksSound) phrases=\(phrases) \(texts) placed=\(placed) follows=\(follows) \(moved.map { String(format: "%.3f", $0.start) }) fixed=\(fixed) drawn=\(drawn) removed=\(removed) trackGoes=\(trackGoes) afresh=\(afresh) typing=\(fewer)/\(back)")
             ok = ok && good
         }
+        ok = PublishCheck.run() && ok
         log(ok ? "SELFTEST OK" : "SELFTEST FAIL")
     }
 }

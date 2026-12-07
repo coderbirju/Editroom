@@ -20,7 +20,8 @@ enum MCPTools {
     show or what's said. After looking at a clip, save what you saw with note_media; list_media gives those notes \
     back next time, so trust a clip's notes and look again only for an exact frame. Each edit is shown to the person with your own cursor and can be undone with history. \
     auto_edit builds a whole cut on its own, and export delivers it to a file (vertical, square or portrait too, at a \
-    loudness target).
+    loudness target). For YouTube, set_youtube_details saves the title, description, tags and chapters, and \
+    export_captions saves what's said as an SRT or WebVTT file.
     """
 
     static func failure(_ message: String) -> [String: Any] {
@@ -122,7 +123,7 @@ enum MCPTools {
             tool("history", "Undo or redo", "Undoes or redoes the last change (each tool call is one change).", ["action": ["type": "string", "enum": ["undo", "redo"]]], required: ["action"]),
             tool("auto_edit", "Auto edit", "Builds a whole cut from the library on its own: best moments, cut to the beat of a song if there is one, titled. Replaces what's on the timeline (one undo brings it back)."),
             tool("save_project", "Save project", "Saves the project to its file. A project that's never been saved has to be saved by the person."),
-        ] + moreDefinitions
+        ] + moreDefinitions + publishDefinitions
     }
 
     // MARK: Calls
@@ -1560,7 +1561,7 @@ extension MCPTools {
             return json(clipsJSON([c.id], now()))
 
         default:
-            return nil
+            return try await callPublish(name, args, model: model, draft: draft)
         }
     }
 }
