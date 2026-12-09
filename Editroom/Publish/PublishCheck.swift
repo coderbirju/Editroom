@@ -120,6 +120,43 @@ enum PublishCheck {
             check("older projects open", old != nil && old?.youtube == nil)
         }
 
+        // Signing in: the code read from Google's redirect, only with the state sent.
+        let back = "GET /?state=abc&code=4%2F0Ab_x&scope=x HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+        check("redirect code read", YouTubeAuth.readRedirect(back, state: "abc").code == "4/0Ab_x")
+        check("redirect with another state refused", YouTubeAuth.readRedirect(back, state: "xyz").code == nil)
+        check("redirect error read", YouTubeAuth.readRedirect("GET /?error=access_denied HTTP/1.1\r\n", state: "abc").error == "access_denied")
+        let favicon = YouTubeAuth.readRedirect("GET /favicon.ico HTTP/1.1\r\n", state: "abc")
+        check("favicon request ignored", favicon.code == nil && favicon.error == nil)
+        let form = String(data: YouTubeAuth.form(["b": "x y/z", "a": "1+1"]), encoding: .utf8)
+        check("form encoding", form == "a=1%2B1&b=x%20y%2Fz", form ?? "")
+        check("PKCE base64url", Data([0xfb, 0xff, 0xfe]).base64URL == "-__-")
+        check("verifier length and characters", YouTubeAuth.randomString(64).count == 64
+              && YouTubeAuth.randomString(64).allSatisfy { $0.isLetter || $0.isNumber || "-._~".contains($0) })
+
+        // Uploading: how much YouTube has, and what it's sent.
+        check("308 range read", YouTubeUploader.received("bytes=0-8388607") == 8_388_608 && YouTubeUploader.received(nil) == nil)
+        let resource = YouTubeUploader.resource(v, duration: 300, privacy: .unlisted)
+        let snippet = resource["snippet"] as? [String: Any], status = resource["status"] as? [String: Any]
+        check("video resource", snippet?["title"] as? String == v.uploadTitle && snippet?["categoryId"] as? String == "26"
+              && snippet?["defaultAudioLanguage"] as? String == "mr" && status?["privacyStatus"] as? String == "unlisted"
+              && (snippet?["description"] as? String)?.contains("0:30 Onions") == true)
+        check("chunks are 256 KB multiples", YouTubeUploader.chunk % (256 * 1024) == 0)
+        let quota = YouTubeUploader.apiError(Data(#"{"error":{"errors":[{"reason":"quotaExceeded"}],"message":"x"}}"#.utf8), nil, doing: "upload")
+        check("quota error in words", quota.contains("daily limit"), quota)
+        let locked = YouTubeUploader.Result(videoID: "a", privacy: "private", asked: .public, captionsAdded: [], captionProblems: [])
+        check("kept private is noticed", locked.lockedPrivate && !YouTubeUploader.Result(videoID: "a", privacy: "private", asked: .private, captionsAdded: [], captionProblems: []).lockedPrivate)
+
+        // Caption files found beside a video: named for it, with a language or none, not another video's.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("publish-check-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for name in ["Keema.mp4", "Keema.srt", "Keema.mr.srt", "Keema.en.vtt", "Keema.v2.srt", "Keema2.srt", "Keema.txt"] {
+            FileManager.default.createFile(atPath: dir.appendingPathComponent(name).path, contents: Data())
+        }
+        let found = UploadSheet.captionFiles(beside: dir.appendingPathComponent("Keema.mp4"), fallbackLanguage: "mr")
+        check("caption files beside the video", found.map { "\($0.url.lastPathComponent):\($0.language)" } == ["Keema.en.vtt:en", "Keema.mr.srt:mr", "Keema.srt:mr"],
+              "\(found.map { "\($0.url.lastPathComponent):\($0.language)" })")
+        try? FileManager.default.removeItem(at: dir)
+
         FileHandle.standardError.write(Data((ok ? "PUBLISH OK\n" : "PUBLISH FAIL\n").utf8))
         return ok
     }
