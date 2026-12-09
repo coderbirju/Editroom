@@ -23,6 +23,8 @@ struct ExportSheet: View {
     @StateObject private var player = PreviewPlayer()
     @FocusState private var nameFocused: Bool
     @AppStorage(FCPXMLExporter.enabledKey) private var fcpxmlEnabled = false
+    /// A captions file to save beside the video ("srt" or "vtt"), or "" for none.
+    @AppStorage("exportCaptionFile") private var captionFile = ""
 
     private var heights: [(String, Int?)] {
         let p = model.project
@@ -170,6 +172,15 @@ struct ExportSheet: View {
                     SheetMenu(label: settings.quality == .high ? "High" : "Web", height: h) {
                         Button("High") { settings.quality = .high }
                         Button("Web") { settings.quality = .web }
+                    }
+                }
+                // Captions as their own file, for YouTube and players that let viewers turn them on.
+                row("Captions") {
+                    SheetMenu(label: CaptionFile.Format(rawValue: captionFile).map { "\($0.label) file beside it" } ?? "No file", height: h) {
+                        Button("No file") { captionFile = "" }
+                        ForEach(CaptionFile.Format.allCases, id: \.self) { f in
+                            Button("\(f.label) file beside it (.\(f.fileExtension))") { captionFile = f.rawValue }
+                        }
                     }
                 }
             }
@@ -410,7 +421,33 @@ struct ExportSheet: View {
         model.setExportTarget(name: clean, directory: folder.path)
         // It runs in the background; the toolbar shows how it's going.
         model.exports.add(project: model.project, media: model.media, settings: settings, url: url)
+        if isVideo, let format = CaptionFile.Format(rawValue: captionFile) { saveCaptions(format, beside: url) }
         model.showExport = false
+    }
+
+    /// The captions of what's exported, saved beside the video. Said in an alert only if it couldn't be (the export
+    /// itself goes on).
+    private func saveCaptions(_ format: CaptionFile.Format, beside url: URL) {
+        let out = settings.output(model.project)
+        let heard: (MediaAsset) -> Transcript? = { model.media.transcript($0.id) }
+        let blocks = CaptionFile.blocks(out, transcript: heard)
+        let problem: String?
+        if blocks.isEmpty {
+            problem = model.captionsWaiting ? "What's said is still being heard. Save captions later from File › YouTube Details…."
+                : "Nothing said in the video has been heard, so there were no captions to save."
+        } else {
+            do {
+                try CaptionFile.write(blocks, beside: url, language: CaptionFile.language(out, transcript: heard), format: format)
+                problem = nil
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+        guard let problem else { return }
+        let alert = EditroomAlert()
+        alert.messageText = "Captions file not saved"
+        alert.informativeText = problem
+        alert.runModal()
     }
 
     // MARK: Footer

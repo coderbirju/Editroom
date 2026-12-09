@@ -520,6 +520,8 @@ struct Project: Codable, Equatable {
     /// Files (or whole folders) in those folders taken out of the project, so they don't come back when
     /// the folder is next looked at.
     var hiddenMedia: [String]?
+    /// The video's YouTube title, description, tags and chapters (see VideoDetails.swift).
+    var youtube: VideoDetails?
 }
 
 struct Marker: Codable, Hashable, Identifiable {

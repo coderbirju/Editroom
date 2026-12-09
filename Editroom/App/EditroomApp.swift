@@ -261,6 +261,7 @@ struct EditroomApp: App {
                 Divider()
                 Button("Import Media…") { model.showImportPanel() }.keyboardShortcut(keys.menu(.importMedia))
                 Button("Export…") { model.showExport = true }.keyboardShortcut(keys.menu(.export))
+                Button("YouTube Details…") { model.showDetails = true }
                 Divider()
                 // Always on: with Settings in front it closes Settings.
                 Button("Close") { workspace.closeActive() }.keyboardShortcut(keys.menu(.closeTab))
