@@ -156,6 +156,8 @@ final class EditorModel: ObservableObject {
     @Published var showExport = false
     /// File › YouTube Details…
     @Published var showDetails = false
+    /// File › Upload to YouTube…
+    @Published var showUpload = false
     @Published var showAgents = false
     /// Playback starts over from the beginning when it reaches the end.
     @Published var loop = UserDefaults.standard.bool(forKey: "loopPlayback") {
